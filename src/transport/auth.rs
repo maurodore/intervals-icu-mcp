@@ -302,10 +302,9 @@ pub(super) mod tests {
         let Mode::OAuth(oauth) = &mut auth.mode else {
             panic!("expected OAuth")
         };
-        // Swap only the test's configured endpoint and client, never contact an external issuer.
+        // Keep the shared client policy and point only the JWKS endpoint at the fixture.
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
         oauth.jwks = Url::parse(&format!("http://{}/keys", listener.local_addr()?))?;
-        oauth.client = Client::builder().no_proxy().build()?;
         let keys = axum::Router::new().route(
             "/keys",
             axum::routing::get(move |headers: axum::http::HeaderMap| async move {

@@ -105,7 +105,11 @@ struct StdioServer {
 
 impl StdioServer {
     async fn start() -> Self {
-        let mut child = binary()
+        Self::start_with(binary()).await
+    }
+
+    async fn start_with(mut command: Command) -> Self {
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -229,6 +233,26 @@ async fn default_stdio_discovers_all_tools_and_calls_the_catalog() {
         .call("read_operation", json!({"operation_id":id}))
         .await;
     tool_error(&read, "read access");
+    server.finish().await;
+}
+
+#[tokio::test]
+async fn invalid_proxy_is_reported_on_first_rest_call_but_not_discovery() {
+    let mut command = binary();
+    command
+        .env("INTERVALS_API_KEY", "synthetic-key")
+        .env("INTERVALS_PROXY", "http://user:private@${PROXY_HOST}:8080");
+    let mut server = StdioServer::start_with(command).await;
+    let list = server.request("tools/list", json!({})).await;
+    assert!(list["result"]["tools"].is_array());
+
+    // Omit the required activity ID so even a validation regression stays offline.
+    let result = server
+        .call("read_operation", json!({"operation_id":"getActivity"}))
+        .await;
+    tool_error(&result, "INTERVALS_PROXY");
+    let text = result.to_string();
+    assert!(!text.contains("private") && !text.contains("PROXY_HOST"));
     server.finish().await;
 }
 

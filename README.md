@@ -207,20 +207,28 @@ remains offline. To choose a route, set `INTERVALS_PROXY` in the **server proces
 | `http://proxy.example.org:8080` | Override automatic detection with an HTTP or HTTPS proxy URL (no path, query or fragment). |
 
 All upstream URLs use HTTPS, so `HTTP_PROXY` alone is not enough. For a typical HTTP
-CONNECT proxy, set `HTTPS_PROXY=http://proxy.example.org:8080`. Both automatic and explicit
-proxy modes honor `NO_PROXY` (comma-separated hosts/IPs). The standard variables also
-work in lowercase. PAC/WPAD scripts are not evaluated; ask your administrator for a
-static HTTP(S) proxy address if needed.
+CONNECT proxy, set `HTTPS_PROXY=http://proxy.example.org:8080`. Only HTTP(S) proxies
+are supported. SOCKS values in `HTTPS_PROXY` or `ALL_PROXY` can cause requests to fail.
+PAC/WPAD scripts are not evaluated. Ask for a static HTTP(S) proxy address, or use
+`direct` if your network allows it.
 
-Set the same variables for `login` and the MCP launcher, then restart the client. GUI apps
-may not inherit shell exports. In Codex, add `"HTTPS_PROXY"` and `"NO_PROXY"` to
-`env_vars`, or forward `"INTERVALS_PROXY"` for an override. Keep
-`127.0.0.1` and `localhost` out of proxies in the **browser and MCP client** for the login
-callback and local HTTP listener. Stdio itself does not use a proxy.
+Both proxy modes honor `NO_PROXY` (comma-separated hosts/IPs). The standard variables also
+work in lowercase. On macOS, set `NO_PROXY` explicitly: the system bypass list isn't read.
+On Windows, automatic mode uses the system bypass list only when `NO_PROXY` is empty or
+unset. For example, include an internal JWKS host if it must be reached directly.
+
+Set the same variables for `login` and the MCP launcher. GUI apps may not inherit shell
+exports. In Codex, add `"HTTPS_PROXY"` and `"NO_PROXY"` to `env_vars`, or forward
+`"INTERVALS_PROXY"` for an override. Restart the server after changing proxy settings:
+each HTTP client reads them once, on the first live call for REST. In the **browser and
+MCP client**, bypass proxies for `127.0.0.1` and `localhost` so the login callback and
+local HTTP listener stay local. Stdio itself does not use a proxy.
 
 Use a trusted proxy. TLS certificate verification stays on; a TLS-inspecting proxy trusted
-by your OS can see credentials and training data. Never put proxy credentials in tool
-arguments, committed config or logs.
+by your OS can see credentials and training data. If a proxy requires Basic authentication,
+use an `https://` proxy URL and percent-encode reserved characters in the credentials.
+An `http://` proxy receives those credentials without encryption, even for HTTPS destinations.
+Never put credentials in tool arguments, committed config or logs.
 
 ## Troubleshooting
 

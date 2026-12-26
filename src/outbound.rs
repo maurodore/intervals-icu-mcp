@@ -3,6 +3,7 @@
 use std::env;
 
 use anyhow::{Context, Result, anyhow, ensure};
+use axum::http::Uri;
 use reqwest::{Client, ClientBuilder, NoProxy, Proxy, Url, redirect::Policy, retry};
 
 const INVALID: &str = "Invalid INTERVALS_PROXY: use system, direct or an HTTP(S) proxy URL";
@@ -31,15 +32,19 @@ fn from_env() -> Result<ClientBuilder> {
 // Validate the authority before URL normalization can discard paths or repair
 // missing hosts. Never include proxy credentials or a parser error in diagnostics.
 fn explicit_proxy(value: &str) -> Result<Proxy> {
-    let (_, authority) = value.split_once("://").context(INVALID)?;
+    let (scheme, authority) = value.split_once("://").context(INVALID)?;
     let authority = authority.strip_suffix('/').unwrap_or(authority);
     ensure!(
-        !authority.contains(['/', '\\', '?', '#']) && !value.contains(char::is_whitespace),
+        (scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
+            && !authority.contains(['/', '\\', '?', '#'])
+            && !value.contains(char::is_whitespace),
         INVALID
     );
     let url = Url::parse(value).map_err(|_| anyhow!(INVALID))?;
+    // hyper-util reparses the normalized URL as an HTTP URI. If parsing fails,
+    // its proxy matcher silently selects a direct connection instead.
     ensure!(
-        matches!(url.scheme(), "http" | "https") && url.port() != Some(0),
+        url.port() != Some(0) && url.path() == "/" && url.as_str().parse::<Uri>().is_ok(),
         INVALID
     );
     Proxy::https(url).map_err(|_| anyhow!(INVALID))
@@ -60,6 +65,7 @@ mod tests {
         for valid in [
             "http://proxy.invalid:8080",
             "https://user:pass@proxy.invalid/",
+            "HTTPS://user:p%40ss@proxy.invalid:443",
             "http://[::1]:8080",
         ] {
             assert!(super::explicit_proxy(valid).is_ok());
@@ -70,6 +76,12 @@ mod tests {
             "socks5://proxy.invalid:1080",
             "http://",
             "http:///proxy.invalid",
+            "http://${PROXY_HOST}:8080",
+            "http://{proxy}.invalid:8080",
+            "http://pro\"xy.invalid:8080",
+            "http://pro`xy.invalid:8080",
+            "http:foo://bar",
+            "http:foo?arg://bar",
             "http://proxy.invalid:0",
             "http://proxy.invalid/path",
             "http://proxy.invalid/..",
@@ -83,17 +95,27 @@ mod tests {
         }
     }
 
-    async fn assert_tunnel(socket: TcpStream, target: SocketAddr) {
+    async fn assert_tunnel(socket: TcpStream, target: SocketAddr, authenticated: bool) {
         let mut lines = BufReader::new(socket).lines();
         let request = lines.next_line().await.unwrap().unwrap();
         assert_eq!(request, format!("CONNECT {target} HTTP/1.1"));
+        let mut proxy_auth = None;
         loop {
             let line = lines.next_line().await.unwrap().unwrap();
             if line.is_empty() {
                 break;
             }
             assert!(!line.contains("synthetic-grant"));
+            let (name, value) = line.split_once(':').unwrap();
+            assert!(!name.eq_ignore_ascii_case("authorization"));
+            if name.eq_ignore_ascii_case("proxy-authorization") {
+                proxy_auth = Some(value.trim().to_owned());
+            }
         }
+        assert_eq!(
+            proxy_auth.as_deref(),
+            authenticated.then_some("Basic dXNlcjpwYXNz")
+        );
     }
 
     // Run each policy in a fresh process. Changing proxy variables in the parent
@@ -117,6 +139,7 @@ mod tests {
         let proxy = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let target = origin.local_addr().unwrap();
         let url = format!("http://{}", proxy.local_addr().unwrap());
+        let authenticated = format!("http://user:pass@{}", proxy.local_addr().unwrap());
         for (policy, bypass, proxied) in [
             (None, false, true),
             (Some("system"), false, true),
@@ -124,6 +147,7 @@ mod tests {
             (Some("direct"), false, false),
             (Some(url.as_str()), false, true),
             (Some(url.as_str()), true, false),
+            (Some(authenticated.as_str()), false, true),
         ] {
             let exceptions = if bypass {
                 "127.0.0.1"
@@ -145,7 +169,7 @@ mod tests {
             if let Some(value) = policy {
                 command.env("INTERVALS_PROXY", value);
                 // Point the ambient proxy at the wrong listener to verify precedence.
-                if value == url {
+                if value.starts_with("http://") {
                     command.env("HTTPS_PROXY", format!("http://{target}"));
                 }
             }
@@ -154,7 +178,7 @@ mod tests {
                 tokio::select! {
                     Ok((socket, _)) = proxy.accept() => {
                         assert!(proxied, "unexpected proxy: {policy:?}, bypass={bypass}");
-                        assert_tunnel(socket, target).await;
+                        assert_tunnel(socket, target, policy == Some(authenticated.as_str())).await;
                     }
                     Ok((mut socket, _)) = origin.accept() => {
                         assert!(!proxied, "unexpected direct connection: {policy:?}");
