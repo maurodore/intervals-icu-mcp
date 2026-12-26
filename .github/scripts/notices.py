@@ -12,12 +12,12 @@ import sys
 # A missing secondary license or an unreviewed new dependency must also stop release.
 # See docs/releases.md for the review procedure; do not auto-update these hashes.
 REVIEWED = {
-    "aarch64-apple-darwin": "fdbc958852a5d03557aebd685a04fd4ed809faa164503bac31f041833785c5e6",
-    "x86_64-apple-darwin": "24bf235265d40eed5b919d4bd79df96ba817a555d01ec5d7aa0025973ae958e5",
+    "aarch64-apple-darwin": "43d7ab025258371ef3d1bab65217fdff2b7203a0426e2002ef1b5e17e6cda7c5",
+    "x86_64-apple-darwin": "9c7712607dbc8f0d525e8fc8423a26cb3d79d404251b717742d1ed73c1f3fd48",
     "aarch64-unknown-linux-gnu": "6d07411bbf85e710cd3cde79ac0161db7c90c0d8feda847b560e13316f4b7a39",
     "x86_64-unknown-linux-gnu": "6d07411bbf85e710cd3cde79ac0161db7c90c0d8feda847b560e13316f4b7a39",
-    "aarch64-pc-windows-msvc": "1ac2341996ab10b49cb2223b2e94327e57ee5327ab19805203b318b7607eea7c",
-    "x86_64-pc-windows-msvc": "4a264446c353edc7998cfd490e0af7770080e13c10208b6712fba081affc0121",
+    "aarch64-pc-windows-msvc": "25fedb93b7ec54e5f2a560c39f37eb8d68969e552f16d3b2a3522266c8db80b1",
+    "x86_64-pc-windows-msvc": "77e599e1bd0333a60fd8ae404ed62be65d5121f903983102de8ce5e8b7e222c5",
 }
 
 LICENSE = re.compile(r"(?:(?:un)?licen[cs]e|copying)(?:[-_.]|$)", re.I)

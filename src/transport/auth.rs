@@ -11,7 +11,7 @@ use jsonwebtoken::{
     Algorithm, DecodingKey, Validation, decode, decode_header, get_current_timestamp,
     jwk::{JwkSet, KeyAlgorithm, KeyOperations, PublicKeyUse},
 };
-use reqwest::{Client, Url, redirect::Policy};
+use reqwest::{Client, Url};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use subtle::ConstantTimeEq;
@@ -96,13 +96,10 @@ impl Auth {
         validation.leeway = 0;
         validation.reject_tokens_expiring_in_less_than = 1;
         validation.validate_nbf = true;
-        let client = Client::builder()
-            .https_only(true)
-            .redirect(Policy::none())
-            .no_proxy()
+        let client = crate::outbound::builder()?
             .timeout(Duration::from_secs(5))
             .build()
-            .context("cannot initialize JWKS client")?;
+            .map_err(|_| anyhow!("cannot initialize JWKS client"))?;
         Ok(Self {
             resource: url,
             mode: Mode::OAuth(Box::new(OAuth {
@@ -305,10 +302,9 @@ pub(super) mod tests {
         let Mode::OAuth(oauth) = &mut auth.mode else {
             panic!("expected OAuth")
         };
-        // Swap only the test's configured endpoint and client, never contact an external issuer.
+        // Keep the shared client policy and point only the JWKS endpoint at the fixture.
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
         oauth.jwks = Url::parse(&format!("http://{}/keys", listener.local_addr()?))?;
-        oauth.client = Client::builder().no_proxy().build()?;
         let keys = axum::Router::new().route(
             "/keys",
             axum::routing::get(move |headers: axum::http::HeaderMap| async move {

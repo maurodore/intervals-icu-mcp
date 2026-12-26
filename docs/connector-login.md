@@ -57,8 +57,10 @@ remote grant, clear another client's session, erase prior disclosures, or unset 
   and [issuer metadata](https://mcp.intervals.icu/.well-known/oauth-authorization-server) before
   using authorization code + PKCE S256. Only the matching state and issuer can finish the temporary
   IPv4 loopback callback. If it times out after five minutes, start a fresh login; don't paste a
-  code anywhere. Check browser locality, firewall policy, desktop store and direct HTTPS access.
-  OAuth requests don't use proxies or follow redirects. An issuer/metadata mismatch is a hard stop.
+  code anywhere. Check browser locality, firewall policy and the desktop store. Configure the
+  same [outbound proxy](../README.md#outbound-proxies) for login and the adapter. The browser
+  must reach `127.0.0.1` directly. OAuth requests don't follow redirects. An issuer/metadata
+  mismatch is a hard stop.
 - Tests use synthetic grants and loopback fixtures, not a live account or OS credential store.
   Live registration, variable loopback acceptance, provider responses and platform keychain behavior
   remain unverified. If unsupported, use direct client sign-in rather than relaxing these checks.

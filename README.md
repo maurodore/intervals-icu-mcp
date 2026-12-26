@@ -191,14 +191,50 @@ local policy decisions, not guarantees of account access. See [coverage and sour
 `./target/release/intervals-icu-mcp --transport http --port 8000` serves Streamable HTTP
 only on loopback at `http://127.0.0.1:8000/mcp`.
 Configure either a separate random `INTERVALS_MCP_TOKEN` for a local backend **or** owner-bound
-OAuth with an external issuer and HTTPS proxy. This listener serves only the local REST backend.
+OAuth with an external issuer and HTTPS reverse proxy. This listener serves only the local REST backend.
 Its authentication is separate from REST and Connector credentials. Follow the [HTTP guide](docs/http.md).
+
+## Outbound proxies
+
+The binary uses system proxy settings by default for REST, the official Connector,
+`login`, token refresh and HTTP OAuth signing key (JWKS) downloads. Local tool discovery
+remains offline. To choose a route, set `INTERVALS_PROXY` in the **server process**:
+
+| Value | Behavior |
+| --- | --- |
+| Unset or `system` | Use reqwest's proxy detection, including `HTTPS_PROXY`, `ALL_PROXY` and manual macOS/Windows proxy settings. |
+| `direct` | Ignore all proxies, as in earlier versions. |
+| `http://proxy.example.org:8080` | Override automatic detection with an HTTP or HTTPS proxy URL (no path, query or fragment). |
+
+All upstream URLs use HTTPS, so `HTTP_PROXY` alone is not enough. For a typical HTTP
+CONNECT proxy, set `HTTPS_PROXY=http://proxy.example.org:8080`. Only HTTP(S) proxies
+are supported. SOCKS values in `HTTPS_PROXY` or `ALL_PROXY` can cause requests to fail.
+PAC/WPAD scripts are not evaluated. Ask for a static HTTP(S) proxy address, or use
+`direct` if your network allows it.
+
+Both proxy modes honor `NO_PROXY` (comma-separated hosts/IPs). The standard variables also
+work in lowercase. On macOS, set `NO_PROXY` explicitly: the system bypass list isn't read.
+On Windows, automatic mode uses the system bypass list only when `NO_PROXY` is empty or
+unset. For example, include an internal JWKS host if it must be reached directly.
+
+Set the same variables for `login` and the MCP launcher. GUI apps may not inherit shell
+exports. In Codex, add `"HTTPS_PROXY"` and `"NO_PROXY"` to `env_vars`, or forward
+`"INTERVALS_PROXY"` for an override. Restart the server after changing proxy settings:
+each HTTP client reads them once, on the first live call for REST. In the **browser and
+MCP client**, bypass proxies for `127.0.0.1` and `localhost` so the login callback and
+local HTTP listener stay local. Stdio itself does not use a proxy.
+
+Use a trusted proxy. TLS certificate verification stays on; a TLS-inspecting proxy trusted
+by your OS can see credentials and training data. If a proxy requires Basic authentication,
+use an `https://` proxy URL and percent-encode reserved characters in the credentials.
+An `http://` proxy receives those credentials without encryption, even for HTTPS destinations.
+Never put credentials in tool arguments, committed config or logs.
 
 ## Troubleshooting
 
 - **Waiting in the terminal?** With no arguments the binary waits for MCP input. Let the client
   start it. For missing servers check the executable path, permissions and config, then restart.
-- **Sign-in or discovery failed?** Unlock the desktop keyring and check direct HTTPS access.
+- **Sign-in or discovery failed?** Unlock the desktop keyring and check [HTTPS proxy settings](#outbound-proxies).
   For missing official tools check subscription, permissions and client filters. Never retry a
   denied action through another backend. After a transport error verify pending changes before retrying.
 - **Only local live reads fail?** Check that the launching client supplies exactly one REST

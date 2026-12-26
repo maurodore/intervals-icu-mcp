@@ -2,6 +2,7 @@ mod catalog;
 mod client;
 mod connector_login;
 mod official;
+mod outbound;
 mod server;
 mod transport;
 

@@ -122,11 +122,12 @@ Actions artifacts, not public Releases.
 
 The Linux check runs the release tests (Python 3.11+), including locked notice generation for
 all six targets, formatting, Clippy and all locked Cargo tests. The workflow pins Rust for consistency.
-Each [hosted runner](https://github.com/actions/runner-images#available-images) runs the stdio
-integration tests and builds its native release binary with `--locked`. It extracts the archive
-into a fresh directory and checks `--version`, `--help`, MCP `initialize` and all 11 required
-`tools/list` names without credentials. Windows ARM64 uses the image's MSVC and clang-cl tools.
-The locked `aws-lc-sys` supports bundled NASM objects as a fallback on Windows x64 only.
+Each [hosted runner](https://github.com/actions/runner-images#available-images) runs the loopback
+proxy tests and stdio integration tests, then builds its native release binary with `--locked`.
+It extracts the archive into a fresh directory and checks `--version`, `--help`, MCP `initialize`
+and all 11 required `tools/list` names without credentials. Windows ARM64 uses the image's MSVC
+and clang-cl tools. The locked `aws-lc-sys` supports bundled NASM objects as a fallback on
+Windows x64 only.
 No signing keys, Intervals account or personal token are needed.
 
 ## Maintainers: reproduce and review third-party notices

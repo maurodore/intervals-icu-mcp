@@ -42,11 +42,7 @@ fn settings(token: &str) -> Result<(Client, StreamableHttpClientTransportConfig)
                 .all(|b| b.is_ascii_alphanumeric() || b"-._~+/".contains(&b)),
         "invalid official connector grant"
     );
-    let client = Client::builder()
-        .https_only(!cfg!(test))
-        .no_proxy()
-        .redirect(reqwest::redirect::Policy::none())
-        .retry(reqwest::retry::never())
+    let client = crate::outbound::builder()?
         .connect_timeout(Duration::from_secs(15))
         .build()
         .map_err(|_| anyhow!("cannot configure official connector transport"))?;

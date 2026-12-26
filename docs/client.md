@@ -15,8 +15,9 @@ bundled catalog metadata, never model input. For `listActivities`, for example, 
 ## Decisions and limits
 
 - Configure exactly one nonempty `INTERVALS_API_KEY` (Basic username `API_KEY`) or
-  `INTERVALS_ACCESS_TOKEN` (Bearer). No runtime URL, proxy, header or redirect options.
-  The only target is `https://intervals.icu/api/v1`.
+  `INTERVALS_ACCESS_TOKEN` (Bearer). The only target is `https://intervals.icu/api/v1`.
+  The process can use an [outbound proxy](../README.md#outbound-proxies). Tool arguments
+  cannot change the URL, proxy, headers or redirect policy.
 - `read` permits only GET. Every `write`, including the `calcDistanceEtc` GET, requires
   JSON `"confirm": true` on that call. Confirmation cannot override blocked operations or
   cascading deletes (`others=true`). Use the catalog's access policy: the client cannot infer

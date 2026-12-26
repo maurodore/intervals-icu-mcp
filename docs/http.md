@@ -34,7 +34,8 @@ at least eight distinct characters, and differ from both upstream credentials.
 These checks cannot establish randomness; use the generator. Rotate by replacing
 the secret on both sides and restarting. Possession grants **all tools**,
 including writes. Do not publish this mode or share the backend with other users.
-`localhost` inside a separate container does not reach the host loopback.
+Exclude `127.0.0.1` and `localhost` from the backend's proxy settings (for example,
+`NO_PROXY=127.0.0.1,localhost`). `localhost` inside a separate container does not reach the host loopback.
 
 ## Hosted ChatGPT and Claude.ai connectors
 
@@ -94,7 +95,9 @@ must be `/mcp`, with no trailing slash.
 
 Discovery is public only at the advertised RFC 9728 path. Opaque tokens, ID
 tokens and other token profiles are unsupported. The fixed JWKS endpoint must
-be directly reachable over HTTPS without redirects (5 s timeout, 256 KiB cap).
+be reachable over HTTPS without redirects (5 s timeout, 256 KiB cap). The
+[server's outbound proxy](../README.md#outbound-proxies) applies to JWKS and REST
+requests, independently of the inbound TLS reverse proxy.
 Keys are cached for five minutes, including across `kid` misses; prepublish new
 keys before switching. Failed refreshes deny access and are retried on demand
 after 15 seconds. There is no online token revocation check.
