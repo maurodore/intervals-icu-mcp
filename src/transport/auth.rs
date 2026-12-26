@@ -11,7 +11,7 @@ use jsonwebtoken::{
     Algorithm, DecodingKey, Validation, decode, decode_header, get_current_timestamp,
     jwk::{JwkSet, KeyAlgorithm, KeyOperations, PublicKeyUse},
 };
-use reqwest::{Client, Url, redirect::Policy};
+use reqwest::{Client, Url};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use subtle::ConstantTimeEq;
@@ -96,13 +96,10 @@ impl Auth {
         validation.leeway = 0;
         validation.reject_tokens_expiring_in_less_than = 1;
         validation.validate_nbf = true;
-        let client = Client::builder()
-            .https_only(true)
-            .redirect(Policy::none())
-            .no_proxy()
+        let client = crate::outbound::builder()?
             .timeout(Duration::from_secs(5))
             .build()
-            .context("cannot initialize JWKS client")?;
+            .map_err(|_| anyhow!("cannot initialize JWKS client"))?;
         Ok(Self {
             resource: url,
             mode: Mode::OAuth(Box::new(OAuth {

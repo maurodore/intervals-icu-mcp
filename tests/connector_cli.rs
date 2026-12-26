@@ -121,3 +121,21 @@ async fn official_http_is_rejected_before_authentication() {
         assert!(!error.contains("login") && !error.contains("intervals_mcp_token"));
     }
 }
+
+#[tokio::test]
+async fn official_rejects_invalid_proxy_without_echoing_its_credentials() {
+    // Closed stdin: even if validation regresses, no request can reach the Connector.
+    let output = bounded(
+        binary()
+            .args(["--backend", "official"])
+            .env(CONNECTOR_TOKEN_ENV, "synthetic-grant")
+            .env("INTERVALS_PROXY", "http://user:private@proxy.invalid:bad")
+            .output(),
+    )
+    .await
+    .unwrap();
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success() && output.stdout.is_empty());
+    assert!(error.contains("INTERVALS_PROXY"));
+    assert!(!error.contains("private") && !error.contains("proxy.invalid"));
+}

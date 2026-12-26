@@ -73,10 +73,7 @@ impl Client {
         let mut authorization = HeaderValue::from_str(&auth)
             .map_err(|_| anyhow!("Invalid Intervals.icu credentials"))?;
         authorization.set_sensitive(true);
-        let http = reqwest::Client::builder()
-            .no_proxy()
-            .redirect(reqwest::redirect::Policy::none())
-            .retry(reqwest::retry::never())
+        let http = crate::outbound::builder()?
             .no_gzip()
             .no_brotli()
             .no_deflate()

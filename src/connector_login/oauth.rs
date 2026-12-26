@@ -53,11 +53,7 @@ pub(super) struct Provider {
 
 impl Provider {
     pub(super) fn new() -> Result<Self> {
-        let http = Client::builder()
-            .https_only(!cfg!(test))
-            .no_proxy()
-            .redirect(reqwest::redirect::Policy::none())
-            .retry(reqwest::retry::never())
+        let http = crate::outbound::builder()?
             .timeout(Duration::from_secs(15))
             .build()
             .map_err(|_| anyhow!("Cannot initialize OAuth client"))?;
